@@ -1,7 +1,7 @@
 """
-Patient-level statistics for the ICASSP paper, from results/per_image.csv.
+Patient-level statistics for the ICASSP paper, from the per-image result files.
 
-    python scripts/stats.py results/per_image.csv
+    python scripts/stats.py results/v2/*_per_image.csv
 
 Produces:
   1. Table 1 numbers: mean +/- std over training seeds of the per-image mean.
@@ -9,7 +9,10 @@ Produces:
        per-image Dice -> mean over seeds -> mean within patient
        -> paired t-test and Wilcoxon signed-rank, MobileNetV2-UNet vs each
           baseline, Bonferroni over these 3 comparisons (family = 3).
-  3. Speckle: absolute Dice and retention per sigma2 (for the figure), plus the
+  3. Bootstrap 95% CI of the patient-level Dice difference (proposed minus
+     each baseline, percentage points): 10,000 resamples of patients with
+     replacement, percentile interval, numpy default_rng(0).
+  4. Speckle: absolute Dice and retention per sigma2 (for the figure), plus the
      same 3 comparisons at sigma2 = 0.20 as a separate Bonferroni family.
 """
 
@@ -57,6 +60,18 @@ def paired_tests(per_pat, label):
     print("Δ = mean patient-level Dice difference (proposed − baseline).")
 
 
+def bootstrap_ci(per_pat, n_boot=10_000, seed=0):
+    print(f"\n== Bootstrap 95% CI of patient-level Dice difference "
+          f"({n_boot:,} resamples of n = {len(per_pat)} patients) ==")
+    for b in BASELINES:
+        diff = 100 * (per_pat[PROPOSED] - per_pat[b]).values
+        rng = np.random.default_rng(seed)
+        boots = [rng.choice(diff, len(diff)).mean() for _ in range(n_boot)]
+        lo, hi = np.percentile(boots, [2.5, 97.5])
+        print(f"{PROPOSED} vs {b:18s} Δ {diff.mean():+.2f}  95% CI [{lo:+.2f}, {hi:+.2f}]"
+              f"  baseline better on {(diff < 0).sum()}/{len(diff)} patients")
+
+
 def speckle(df):
     print("\n== Speckle sweep (Dice %, mean over seeds and images) ==")
     tab = (df.groupby(["model", "sigma2"]).dice.mean().unstack("sigma2") * 100)
@@ -68,11 +83,14 @@ def speckle(df):
 
 
 if __name__ == "__main__":
-    df = pd.read_csv(sys.argv[1] if len(sys.argv) > 1 else "results/per_image.csv")
+    files = sys.argv[1:] or ["results/per_image.csv"]
+    df = pd.concat([pd.read_csv(f) for f in files], ignore_index=True)
     n_seeds = df.groupby("model").seed.nunique()
     assert (n_seeds == n_seeds.iloc[0]).all(), n_seeds
     table1(df)
-    paired_tests(patient_values(df, 0.0), "clean test split")
+    clean = patient_values(df, 0.0)
+    paired_tests(clean, "clean test split")
+    bootstrap_ci(clean)
     tab, ret = speckle(df)
     paired_tests(patient_values(df, 0.20), "sigma2 = 0.20")
     tab.to_csv("results/speckle_dice.csv")

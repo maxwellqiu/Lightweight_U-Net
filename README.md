@@ -31,6 +31,7 @@ Patient-level paired tests (n = 160, Bonferroni over 3 comparisons): MobileNetV2
 1. `experiments/v2/1_mobilenetv2_unet_v2.ipynb` … `4_resnet18_unet_v2.ipynb` — train each model and write per-image results (clean + simulated speckle).
 2. `experiments/v2/5_analysis_v2.ipynb` — CPU/GPU latency, patient-level statistics (`scripts/stats.py`), speckle figure.
 3. `python scripts/make_table1.py results/v2/*_per_image.csv` — Table 1 rows from the per-image results.
+4. `python scripts/stats.py results/v2/*_per_image.csv` — patient-level paired tests, bootstrap 95% CIs of the Dice differences, and the speckle summary.
 
 Per-image results, latency measurements and the speckle figure are in `results/v2/`.
 
