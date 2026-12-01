@@ -1,0 +1,24 @@
+{
+  "gpu": "Tesla T4",
+  "torch": "2.14.1+cu130",
+  "precision": "float32",
+  "mode": "torch.inference_mode(), eval, batch 1",
+  "warmup": 10,
+  "timed_runs": 100,
+  "U-Net": {
+    "ms": 6.083556709999698,
+    "ms_std": 0.06554309376842958
+  },
+  "Attention U-Net": {
+    "ms": 6.736112600000297,
+    "ms_std": 0.09310302410372447
+  },
+  "ResNet18-UNet": {
+    "ms": 4.036310260000846,
+    "ms_std": 0.7245362005135461
+  },
+  "MobileNetV2-UNet": {
+    "ms": 6.410118149999846,
+    "ms_std": 0.8480761844861572
+  }
+}

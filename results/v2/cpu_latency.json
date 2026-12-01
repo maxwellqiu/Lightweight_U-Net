@@ -1,0 +1,36 @@
+{
+  "env": {
+    "cpu": "Intel(R) Xeon(R) CPU @ 2.00GHz",
+    "torch": "2.14.1+cu130",
+    "threads": 4,
+    "precision": "float32",
+    "mode": "torch.inference_mode(), model.eval(), batch 1",
+    "warmup": 5,
+    "timed_runs": 30,
+    "os": "Linux-6.6.159+-x86_64-with-glibc2.39"
+  },
+  "U-Net": {
+    "params_M": 7.763041,
+    "GMACs": 13.745782784,
+    "cpu_ms": 97.25658073333724,
+    "cpu_ms_std": 4.886252212421993
+  },
+  "Attention U-Net": {
+    "params_M": 7.893841,
+    "GMACs": 13.949075456,
+    "cpu_ms": 120.0769530333304,
+    "cpu_ms_std": 7.5725707188343065
+  },
+  "ResNet18-UNet": {
+    "params_M": 12.686145,
+    "GMACs": 3.429040128,
+    "cpu_ms": 70.07451126666903,
+    "cpu_ms_std": 15.082166062784244
+  },
+  "MobileNetV2-UNet": {
+    "params_M": 2.378297,
+    "GMACs": 0.500318208,
+    "cpu_ms": 28.870261166668836,
+    "cpu_ms_std": 6.839094507301853
+  }
+}

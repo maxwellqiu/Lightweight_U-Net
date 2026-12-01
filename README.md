@@ -9,7 +9,32 @@ Email: wenyang.qiu@concordia.ca
 
 This repository contains the official implementation of **"Lightweight MobileNetV2-UNet for Breast Ultrasound Image Segmentation."** The proposed model replaces the standard U-Net encoder with a MobileNetV2 backbone pretrained on ImageNet and pairs it with a compact decoder built from depthwise-separable convolutions. A controlled ablation study shows that popular bottleneck additions (SE attention, transformer layers, multi-scale fusion) do not improve accuracy on these datasets, confirming that the pretrained encoder alone provides sufficient feature capacity.
 
-### Key Results
+## Patient-level evaluation (ICASSP 2027 submission)
+
+The earlier results below used an **image-level** split. BUS-BRA contains two images for 811 of its 1,064 patients, so an image-level split places images of the same patient in both training and test sets (60.6% of test images in our earlier split). All four models were therefore retrained and re-evaluated on a **patient-level** split:
+
+- Split: `splits/{train,val,test}.csv` — patient-grouped (BUS-BRA `Case`), pathology-stratified, seed 42; 744/160/160 patients, 1,315/282/278 images; no patient appears in more than one split.
+- Protocol: Adam (lr 1e-4, weight decay 5e-4), batch 8, 80 epochs, ReduceLROnPlateau, BCE–Dice loss, 3 runs (seeds 43–45); checkpoint selected on validation mIoU.
+- mIoU = lesion IoU averaged over thresholds 0.50:0.05:0.95, computed per image.
+
+| Model | Dice (%) | mIoU (%) | Prec. (%) | Params (M) | GMACs | CPU (ms) |
+|-------|----------|----------|-----------|------------|-------|----------|
+| U-Net | 83.90 ± 0.57 | 71.55 ± 0.49 | 86.45 ± 0.95 | 7.76 | 13.75 | 97.3 |
+| Attention U-Net | 85.13 ± 0.61 | 72.86 ± 0.79 | 87.85 ± 0.37 | 7.89 | 13.95 | 120.1 |
+| ResNet18-UNet | **87.69 ± 0.51** | **76.62 ± 0.45** | **88.28 ± 0.31** | 12.69 | 3.43 | 70.1 |
+| **MobileNetV2-UNet** | 87.54 ± 0.14 | 75.91 ± 1.28 | 87.70 ± 0.44 | **2.38** | **0.50** | **28.9** |
+
+Mean ± sample std over 3 runs on the held-out test split. CPU latency: batch 1, 4 threads, float32, Intel Xeon @ 2.00 GHz (Google Colab).
+Patient-level paired tests (n = 160, Bonferroni over 3 comparisons): MobileNetV2-UNet vs U-Net and Attention U-Net, p_adj < 0.001 (t-test); vs ResNet18-UNet, t-test p_adj = 1.00 but Wilcoxon p_adj = 0.009 in favour of ResNet18-UNet.
+
+**Reproduce:**
+1. `experiments/v2/1_mobilenetv2_unet_v2.ipynb` … `4_resnet18_unet_v2.ipynb` — train each model and write per-image results (clean + simulated speckle).
+2. `experiments/v2/5_analysis_v2.ipynb` — CPU/GPU latency, patient-level statistics (`scripts/stats.py`), speckle figure.
+3. `python scripts/make_table1.py results/v2/*_per_image.csv` — Table 1 rows from the per-image results.
+
+Per-image results, latency measurements and the speckle figure are in `results/v2/`.
+
+### Key Results (earlier image-level split — superseded by the section above)
 
 | Dataset | Model | Dice (%) | mIoU (%) | Params (M) |
 |---------|-------|----------|----------|------------|
@@ -48,7 +73,7 @@ The proposed MobileNetV2-UNet consists of:
 - **Encoder**: MobileNetV2 pretrained on ImageNet (all layers fine-tuned)
 - **Bottleneck**: 1×1 convolution reducing 1280 channels to 96
 - **Decoder**: 3 transposed-convolution upsampling stages with depthwise-separable convolution blocks
-- **Skip connections**: Tapped at MobileNetV2 layers {1, 3, 6, 13} with {16, 24, 32, 96} channels
+- **Skip connections**: MobileNetV2 layers {1, 3, 6} (16, 24, 32 channels at strides 2, 4, 8); layer 13 (96 channels) sets the bottleneck width but is not used as a skip
 - **Regularization**: Dropout (p=0.3) after bottleneck
 - **Output**: 1×1 convolution producing single-channel logit map
 
