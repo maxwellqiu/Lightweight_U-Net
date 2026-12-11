@@ -61,12 +61,26 @@ A non-significant t-test does not show that the two models are equivalent.
 - Simulated multiplicative speckle I·(1+n), n ~ N(0, σ²), clipped to [0, 1], for σ² ≤ 0.20 (`utils/evaluate.py`).
 - Figure: `results/v2/speckle_degradation.pdf`, showing the mean ± 1 SD over the 3 seeds. Values are in `results/v2/speckle_*.csv`.
 
-**Latency:** CPU and GPU latency are being re-measured over 3 independent Colab sessions (`experiments/v2/6_latency_retiming_v2.ipynb`). The results will go in `results/v2/timing/`. The single-session measurements from the first analysis are in `results/v2/cpu_latency.json` and `results/v2/gpu_latency_all.json`.
+**Latency** (batch 1, float32, random weights; `experiments/v2/6_latency_retiming_v2.ipynb`). Each device was timed in 3 independent Colab sessions, with 200 timed passes per model after 10 warm-ups. The table shows the median over sessions of the per-session medians, with the range across sessions in brackets:
+
+| Model | CPU, 4 threads (ms) | T4 GPU (ms) |
+|---|---|---|
+| U-Net | 150.5 [110.7, 153.5] | 5.97 [5.93, 6.01] |
+| Attention U-Net | 163.0 [120.0, 175.1] | 6.56 [6.55, 6.64] |
+| ResNet18-UNet | 58.7 [43.5, 59.1] | 3.65 [3.40, 4.13] |
+| MobileNetV2-UNet | 26.4 [22.1, 27.1] | 6.23 [5.93, 6.38] |
+
+- **MobileNetV2-UNet vs ResNet18-UNet, within each session:** 45.0–50.8% of the latency on CPU, but 154–175% on the T4 GPU, so there is no GPU-latency advantage.
+- **Per-session files:** `results/v2/timing/{cpu,gpu}_session_*.json`. Run `python summarize_timing.py` inside `results/v2/timing/` to reproduce the summary (`timing_summary.txt`).
+- **Discarded run:** an earlier run on the standard T4 VM used 4 threads on 2 logical CPUs, so its CPU timings are invalid (`DISCARDED_session_fcd6624e.md`). The single-session numbers from the first analysis (`results/v2/cpu_latency.json`, `gpu_latency_all.json`) are superseded.
 
 ## Hardware
 
 - **Training:** Google Colab GPUs (A100, L4 or T4, assigned by availability). The GPU used for each run was not logged.
-- **Inference benchmarks:** an NVIDIA Tesla T4 GPU and an Intel Xeon @ 2.00 GHz CPU (4 threads), with PyTorch 2.14.1 (CUDA 13.0).
+- **Inference benchmarks:**
+  - CPU: Colab CPU High-RAM runtimes with 8 logical CPUs (2 sessions on Intel Xeon @ 2.20 GHz, 1 on AMD EPYC 7B12), 4 threads, PyTorch 2.14.1.
+  - GPU: NVIDIA Tesla T4, PyTorch 2.14.1, CUDA 13.0.
+  - Pinned versions are in `requirements.txt`.
 
 ## Reproduce
 
