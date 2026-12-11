@@ -1,184 +1,102 @@
-# Lightweight MobileNetV2-UNet for Breast Ultrasound Image Segmentation
+# Patient-Independent Evaluation of Accuracy–Efficiency Trade-offs in Breast Ultrasound Segmentation
 
-> Wenyang Qiu, Ethan Hamburg, Yinkun Zhou, and Yaser Esmaeili Salehani
+Code, data splits, per-image results and analysis scripts for the manuscript of the same title (in preparation). The study compares a MobileNetV2-UNet (ImageNet-pretrained MobileNetV2 encoder, depthwise-separable decoder, 2.38 M parameters) with U-Net, Attention U-Net and an ImageNet-pretrained ResNet18-UNet on BUS-BRA. All models are trained with the same protocol and evaluated on a **patient-level** split.
 
-Concordia University, Montréal, Canada  
-Email: wenyang.qiu@concordia.ca
+> **Earlier version.** This work follows our Research Square preprint *Lightweight U-Net for Breast Ultrasound Image Segmentation* ([doi:10.21203/rs.3.rs-6768159/v1](https://doi.org/10.21203/rs.3.rs-6768159/v1)). That preprint used a different model and an **image-level** split, so images of one patient could fall in both training and evaluation sets, and it reported validation-set scores. Its numbers are not comparable to the results below. Its notebooks and README are kept unchanged in [`legacy-v1/`](legacy-v1/) for reference only.
 
-## Overview
+## Data split
 
-This repository contains the official implementation of **"Lightweight MobileNetV2-UNet for Breast Ultrasound Image Segmentation."** The proposed model replaces the standard U-Net encoder with a MobileNetV2 backbone pretrained on ImageNet and pairs it with a compact decoder built from depthwise-separable convolutions. A controlled ablation study shows that popular bottleneck additions (SE attention, transformer layers, multi-scale fusion) do not improve accuracy on these datasets, confirming that the pretrained encoder alone provides sufficient feature capacity.
+- `splits/{train,val,test}.csv`: grouped by the BUS-BRA `Case` (patient) identifier and stratified by the patient's pathology. Code in `utils/splits.py`: `sklearn.model_selection.train_test_split`, seed 42, 70/15/15 of patients.
+- `python scripts/verify_splits.py` checks the overlaps. Its output is in `results/v2/verify_splits_output.txt`. There is zero patient and zero image overlap for train–val, train–test and val–test.
 
-## Patient-level evaluation (ICASSP 2027 submission)
+| Split | Patients | Images | Images benign / malignant | Patients benign / malignant |
+|---|---|---|---|---|
+| Train | 744 | 1,315 | 889 / 426 | 505 / 239 |
+| Val | 160 | 282 | 191 / 91 | 108 / 52 |
+| Test | 160 | 278 | 188 / 90 | 109 / 51 |
 
-The earlier results below used an **image-level** split. BUS-BRA contains two images for 811 of its 1,064 patients, so an image-level split places images of the same patient in both training and test sets (60.6% of test images in our earlier split). All four models were therefore retrained and re-evaluated on a **patient-level** split:
+BUS-BRA has 1,064 patients and 1,875 images. 811 patients have two images.
 
-- Split: `splits/{train,val,test}.csv` — patient-grouped (BUS-BRA `Case`), pathology-stratified, seed 42; 744/160/160 patients, 1,315/282/278 images; no patient appears in more than one split.
-- Protocol: Adam (lr 1e-4, weight decay 5e-4), batch 8, 80 epochs, ReduceLROnPlateau, BCE–Dice loss, 3 runs (seeds 43–45); checkpoint selected on validation mIoU.
-- mIoU = lesion IoU averaged over thresholds 0.50:0.05:0.95, computed per image.
+## Protocol
 
-| Model | Dice (%) | mIoU (%) | Prec. (%) | Params (M) | GMACs | CPU (ms) |
-|-------|----------|----------|-----------|------------|-------|----------|
-| U-Net | 83.90 ± 0.57 | 71.55 ± 0.49 | 86.45 ± 0.95 | 7.76 | 13.75 | 97.3 |
-| Attention U-Net | 85.13 ± 0.61 | 72.86 ± 0.79 | 87.85 ± 0.37 | 7.89 | 13.95 | 120.1 |
-| ResNet18-UNet | **87.69 ± 0.51** | **76.62 ± 0.45** | **88.28 ± 0.31** | 12.69 | 3.43 | 70.1 |
-| **MobileNetV2-UNet** | 87.54 ± 0.14 | 75.91 ± 1.28 | 87.70 ± 0.44 | **2.38** | **0.50** | **28.9** |
+- **Input:** grayscale image replicated to 3 channels, resized to 256×256 and scaled to [0, 1]. No ImageNet mean/std normalisation is applied, for any model.
+- **Training:**
+  - Adam (lr 1e-4, weight decay 5e-4), batch size 8, 80 epochs, `ReduceLROnPlateau` (factor 0.1, patience 3) on validation TA-IoU.
+  - Pretrained encoders are fully fine-tuned. There is no early stopping.
+  - Each model is trained 3 times, with seeds 43–45.
+- **Loss:** 0.5 · BCE-with-logits + 0.5 · (1 − soft Dice). The soft Dice is per image, with a squared denominator (Σp² + Σg²) and ε = 1e-6 in both numerator and denominator, averaged over the batch (`utils/metric.py`).
+- **Checkpoint selection:** the epoch with the highest validation TA-IoU.
+- **Metrics:** per test image, from sigmoid probabilities thresholded at 0.5.
+  - Dice.
+  - IoU@0.5: foreground IoU (`iou50`).
+  - TA-IoU (`miou_mt`): the IoU averaged over thresholds 0.50:0.05:0.95. Earlier versions called this "mIoU".
 
-Mean ± sample std over 3 runs on the held-out test split. CPU latency: batch 1, 4 threads, float32, Intel Xeon @ 2.00 GHz (Google Colab).
-Patient-level paired tests (n = 160, Bonferroni over 3 comparisons): MobileNetV2-UNet vs U-Net and Attention U-Net, p_adj < 0.001 (t-test); vs ResNet18-UNet, t-test p_adj = 1.00 but Wilcoxon p_adj = 0.009 in favour of ResNet18-UNet.
+## Results (held-out test split, 160 patients / 278 images)
 
-**Reproduce:**
-1. `experiments/v2/1_mobilenetv2_unet_v2.ipynb` … `4_resnet18_unet_v2.ipynb` — train each model and write per-image results (clean + simulated speckle).
-2. `experiments/v2/5_analysis_v2.ipynb` — CPU/GPU latency, patient-level statistics (`scripts/stats.py`), speckle figure.
-3. `python scripts/make_table1.py results/v2/*_per_image.csv` — Table 1 rows from the per-image results.
-4. `python scripts/stats.py results/v2/*_per_image.csv` — patient-level paired tests, bootstrap 95% CIs of the Dice differences, and the speckle summary.
+| Model | Dice (%) | IoU@0.5 (%) | TA-IoU (%) | Params (M) | GMACs |
+|---|---|---|---|---|---|
+| U-Net | 83.90 ± 0.57 | 75.02 ± 0.72 | 71.55 ± 0.49 | 7.76 | 13.75 |
+| Attention U-Net | 85.13 ± 0.61 | 76.79 ± 0.83 | 72.86 ± 0.79 | 7.89 | 13.95 |
+| ResNet18-UNet | **87.69 ± 0.51** | **80.14 ± 0.61** | **76.62 ± 0.45** | 12.69 | 3.43 |
+| MobileNetV2-UNet | 87.54 ± 0.14 | 79.72 ± 0.19 | 75.91 ± 1.28 | **2.38** | **0.50** |
 
-Per-image results, latency measurements and the speckle figure are in `results/v2/`.
+Each value is the image-averaged metric, given as mean ± sample std over the 3 training seeds (`scripts/make_table1.py`; output in `results/v2/table1_output.txt`).
 
-### Key Results (earlier image-level split — superseded by the section above)
+**Patient-level comparisons** (`scripts/stats.py`; output in `results/v2/stats_output.txt`):
+- The unit is the patient (n = 160). Each patient's value is the per-image Dice averaged over seeds, then over that patient's images.
+- Primary test: paired t-test. Sensitivity analysis: Wilcoxon signed-rank test.
+- Holm correction is applied over the 3 comparisons of MobileNetV2-UNet with each baseline.
+- The 95% CI comes from a patient bootstrap: 10,000 resamples, percentile method, `numpy.random.default_rng(0)`.
+- This analysis plan was fixed after the results were first seen.
 
-| Dataset | Model | Dice (%) | mIoU (%) | Params (M) |
-|---------|-------|----------|----------|------------|
-| BUS-BRA | Base U-Net | 87.44 ± 0.51 | 76.22 ± 0.75 | 7.76 |
-| BUS-BRA | Attention U-Net | 87.54 ± 0.38 | 76.06 ± 0.42 | 7.76 |
-| BUS-BRA | ResNet18-UNet | 89.09 ± 0.51 | 79.16 ± 0.27 | 12.69 |
-| BUS-BRA | **MobileNetV2-UNet (ours)** | **89.40 ± 0.15** | 78.92 ± 0.58 | **2.38** |
-| BUSI | Base U-Net | 67.65 ± 0.60 | 55.06 ± 0.21 | 7.76 |
-| BUSI | Attention U-Net | 73.22 ± 1.22 | 58.71 ± 0.79 | 7.76 |
-| BUSI | ResNet18-UNet | **76.98 ± 0.85** | **64.50 ± 0.62** | 12.69 |
-| BUSI | **MobileNetV2-UNet (ours)** | 74.89 ± 1.76 | 61.40 ± 1.04 | **2.38** |
+| MobileNetV2-UNet minus | Δ Dice (pp) | 95% bootstrap CI | t-test p (Holm) | Wilcoxon p (Holm) |
+|---|---|---|---|---|
+| U-Net | +3.54 | [+2.37, +4.80] | 1.8e-7 | 9.9e-7 |
+| Attention U-Net | +2.23 | [+1.21, +3.33] | 1.6e-4 | 8.2e-3 |
+| ResNet18-UNet | −0.21 | [−0.65, +0.26] | 0.38 | 5.7e-3 (favours ResNet18-UNet) |
 
-All results are 5-run averages under identical hyperparameters, loss functions, and data splits.
+A non-significant t-test does not show that the two models are equivalent.
 
-### Highlights
+**Speckle robustness:**
+- Simulated multiplicative speckle I·(1+n), n ~ N(0, σ²), clipped to [0, 1], for σ² ≤ 0.20 (`utils/evaluate.py`).
+- Figure: `results/v2/speckle_degradation.pdf`, showing the mean ± 1 SD over the 3 seeds. Values are in `results/v2/speckle_*.csv`.
 
-- **2.38M parameters, 0.46 GFLOPs** — 5.3× smaller than ResNet18-UNet, 3.3× smaller than standard U-Net
-- **89.40% Dice on BUS-BRA** — highest among all four models tested
-- **Statistically comparable to ResNet18-UNet** (p=0.219) at a fraction of the size
-- **Negative ablation result**: SE, Transformer, and MSF modules add parameters but not accuracy
-- **Two-dataset evaluation**: BUS-BRA (1,875 images) and BUSI (647 images)
+**Latency:** CPU and GPU latency are being re-measured over 3 independent Colab sessions (`experiments/v2/6_latency_retiming_v2.ipynb`). The results will go in `results/v2/timing/`. The single-session measurements from the first analysis are in `results/v2/cpu_latency.json` and `results/v2/gpu_latency_all.json`.
 
-## Datasets
+## Hardware
 
-This study uses two publicly available breast ultrasound datasets:
+- **Training:** Google Colab GPUs (A100, L4 or T4, assigned by availability). The GPU used for each run was not logged.
+- **Inference benchmarks:** an NVIDIA Tesla T4 GPU and an Intel Xeon @ 2.00 GHz CPU (4 threads), with PyTorch 2.14.1 (CUDA 13.0).
 
-- **BUS-BRA** (1,875 images): [Kaggle link](https://www.kaggle.com/datasets/orvile/bus-bra-a-breast-ultrasound-dataset)
-- **BUSI** (647 benign + malignant images): [Kaggle link](https://www.kaggle.com/datasets/aryashah2k/breast-ultrasound-images-dataset)
+## Reproduce
 
-Both datasets are split 80/20 using stratified sampling on pathology label.
+1. `experiments/v2/1_mobilenetv2_unet_v2.ipynb` … `4_resnet18_unet_v2.ipynb`: train each model and write the per-image results (clean and speckle) for the test and validation splits.
+2. `experiments/v2/5_analysis_v2.ipynb`: parameters, MACs, the first latency measurement, and the merged per-image file.
+3. `experiments/v2/6_latency_retiming_v2.ipynb`: latency over 3 independent sessions.
+4. From `results/v2/`:
+   - `python ../../scripts/make_table1.py U-Net_per_image.csv Attention_U-Net_per_image.csv ResNet18-UNet_per_image.csv MobileNetV2-UNet_per_image.csv`
+   - `python ../../scripts/stats.py *_per_image.csv`
+   - `python ../../scripts/make_speckle_fig.py`
+5. `python scripts/verify_splits.py`
 
-## Model Architecture
+## Data
 
-The proposed MobileNetV2-UNet consists of:
-
-- **Encoder**: MobileNetV2 pretrained on ImageNet (all layers fine-tuned)
-- **Bottleneck**: 1×1 convolution reducing 1280 channels to 96
-- **Decoder**: 3 transposed-convolution upsampling stages with depthwise-separable convolution blocks
-- **Skip connections**: MobileNetV2 layers {1, 3, 6} (16, 24, 32 channels at strides 2, 4, 8); layer 13 (96 channels) sets the bottleneck width but is not used as a skip
-- **Regularization**: Dropout (p=0.3) after bottleneck
-- **Output**: 1×1 convolution producing single-channel logit map
-
-## Training Configuration
-
-All models share the same training setup:
-
-| Setting | Value |
-|---------|-------|
-| Optimizer | Adam (lr=1e-4, weight_decay=5e-4) |
-| Batch size | 8 |
-| Epochs | 80 |
-| Loss | Hybrid BCE + Dice (equal weights) |
-| LR Scheduler | ReduceLROnPlateau (patience=3, factor=0.1) |
-| Runs | 5 independent runs per model per dataset |
-| GPU | NVIDIA V100 |
-
-## Setup and Installation
-
-### Prerequisites
-
-- Python 3.11 or later
-- CUDA-compatible GPU
-
-### Installation
-
-```bash
-git clone https://github.com/maxwellqiu/Lightweight_U-Net.git
-cd Lightweight_U-Net
-pip install kagglehub pandas numpy opencv-python matplotlib torch torchvision albumentations scikit-learn
-```
-
-## Usage
-
-### Training
-
-```python
-import torch
-from torch.utils.data import DataLoader
-from models.UNet import UNetBaseline
-from utils.datasets import BusbraDataset
-from utils.metric import BCEDiceLoss
-from utils.training import train
-
-device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-model = UNetBaseline(in_ch=1, out_ch=1).to(device)
-
-train_dataset = BusbraDataset(df=train_df, img_size=(256, 256), transform=train_transform)
-val_dataset = BusbraDataset(df=val_df, img_size=(256, 256), transform=val_transform)
-train_loader = DataLoader(train_dataset, batch_size=8, shuffle=True)
-val_loader = DataLoader(val_dataset, batch_size=8, shuffle=False)
-
-criterion = BCEDiceLoss()
-optimizer = torch.optim.Adam(model.parameters(), lr=1e-4, weight_decay=5e-4)
-scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(optimizer, 'max', patience=3, factor=0.1)
-
-history, best_iou, best_dice, best_prec = train(
-    model=model,
-    device=device,
-    train_loader=train_loader,
-    val_loader=val_loader,
-    criterion=criterion,
-    optimizer=optimizer,
-    scheduler=scheduler,
-    num_epochs=80,
-    save_path='best_model.pth'
-)
-```
-
-### Visualizing Predictions
-
-```python
-from utils.visualization import predict_compare, plot_history_loss
-
-model.load_state_dict(torch.load('best_model.pth'))
-predict_compare(model, device, val_loader, num_samples=5)
-plot_history_loss(history)
-```
-
-## Ablation Study
-
-Tested on BUS-BRA. All variants share the same encoder and decoder; only the bottleneck changes.
-
-| Configuration | Dice (%) | mIoU (%) | Params (M) |
-|---------------|----------|----------|------------|
-| **Base (proposed)** | **89.40 ± 0.15** | **78.92 ± 0.58** | **2.38** |
-| Base + SE | 88.52 ± 0.59 | 78.40 ± 0.69 | 2.38 |
-| Base + SE + Trans | 89.05 ± 0.20 | 78.51 ± 0.33 | 2.81 |
-| Base + SE + Trans + MSF | 88.57 ± 0.20 | 77.95 ± 0.42 | 3.10 |
-
-None of the additions improve over the base model.
+BUS-BRA (Gómez-Flores et al., *Medical Physics*, 2024) is a public, de-identified dataset. Download it from the authors' release. The notebooks fetch it with `kagglehub`.
 
 ## Citation
 
-If you find this work useful, please cite:
+The manuscript citation will be added on publication. Earlier preprint:
 
 ```bibtex
 @article{qiu2025lightweight,
-  title={Lightweight MobileNetV2-UNet for Breast Ultrasound Image Segmentation},
-  author={Qiu, Wenyang and Hamburg, Ethan and Zhou, Yinkun and Esmaeili Salehani, Yaser},
-  year={2025}
+  title   = {Lightweight U-Net for Breast Ultrasound Image Segmentation},
+  author  = {Qiu, Wenyang and Hamburg, Ethan and Zhou, Yinkun and Esmaeili Salehani, Yaser},
+  journal = {Research Square preprint},
+  year    = {2025},
+  doi     = {10.21203/rs.3.rs-6768159/v1}
 }
 ```
 
 ## License
 
-This project is for academic research purposes.
+For academic research purposes.

@@ -1,0 +1,17 @@
+== Overlap ==
+train-val    shared patients: 0  shared images: 0
+train-test   shared patients: 0  shared images: 0
+val  -test   shared patients: 0  shared images: 0
+
+Patients with mixed pathology: 0
+
+== Counts ==
+split  patients  images  img benign  img malig  pat benign  pat malig
+train       744    1315         889        426         505        239
+val         160     282         191         91         108         52
+test        160     278         188         90         109         51
+total      1064    1875        1268        607         722        342
+
+Images per patient: {1: 253, 2: 811}
+
+RESULT: PASS (zero overlap)
