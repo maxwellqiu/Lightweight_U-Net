@@ -1,0 +1,74 @@
+{
+ "cpu": {
+  "U-Net": {
+   "median_ms": 110.742,
+   "q1_ms": 107.982,
+   "q3_ms": 119.43,
+   "mean_ms": 114.275,
+   "std_ms": 8.495
+  },
+  "Attention U-Net": {
+   "median_ms": 119.962,
+   "q1_ms": 117.751,
+   "q3_ms": 123.771,
+   "mean_ms": 121.574,
+   "std_ms": 6.109
+  },
+  "ResNet18-UNet": {
+   "median_ms": 43.507,
+   "q1_ms": 41.607,
+   "q3_ms": 47.657,
+   "mean_ms": 44.929,
+   "std_ms": 5.07
+  },
+  "MobileNetV2-UNet": {
+   "median_ms": 22.09,
+   "q1_ms": 21.427,
+   "q3_ms": 22.914,
+   "mean_ms": 22.413,
+   "std_ms": 1.55
+  }
+ },
+ "gpu": null,
+ "cost": {
+  "U-Net": {
+   "params_M": 7.763,
+   "GMACs": 13.7458
+  },
+  "Attention U-Net": {
+   "params_M": 7.8938,
+   "GMACs": 13.9491
+  },
+  "ResNet18-UNet": {
+   "params_M": 12.6861,
+   "GMACs": 3.429
+  },
+  "MobileNetV2-UNet": {
+   "params_M": 2.3783,
+   "GMACs": 0.5003
+  }
+ },
+ "env": {
+  "session_id": "45ed5b7e",
+  "utc_time": "2026-12-11T18:56:38",
+  "cpu": "AMD EPYC 7B12",
+  "logical_cpus": "8",
+  "gpu": "none",
+  "torch": "2.14.1+cpu",
+  "torchvision": "0.29.1+cpu",
+  "numpy": "2.4.6",
+  "python": "3.13.18",
+  "git_commit": "d1c656d",
+  "cpu_threads_used": 4,
+  "warmup": 10,
+  "timed_runs": 200,
+  "rounds": 4,
+  "input": [
+   1,
+   3,
+   256,
+   256
+  ],
+  "precision": "float32"
+ }
+}

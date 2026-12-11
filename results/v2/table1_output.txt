@@ -1,0 +1,10 @@
+% ---- Table 1, segmentation panel ----
+U-Net & $83.90\pm0.57$ & $75.02\pm0.72$ & $71.55\pm0.49$\\
+Attention U-Net & $85.13\pm0.61$ & $76.79\pm0.83$ & $72.86\pm0.79$\\
+ResNet18-UNet$^\dagger$ & $\mathbf{87.69\pm0.51}$ & $\mathbf{80.14\pm0.61}$ & $\mathbf{76.62\pm0.45}$\\
+MobileNetV2-UNet$^\dagger$ & $87.54\pm0.14$ & $79.72\pm0.19$ & $75.91\pm1.28$\\
+
+% ---- Dice gaps for Sec. 4.1 (MobileNetV2-UNet minus baseline, pp) ----
+% U-Net            +3.65
+% Attention U-Net  +2.41
+% ResNet18-UNet    -0.15

@@ -1,0 +1,11 @@
+# Versions used for the v2 inference/latency benchmarks (Google Colab, 2026-12-11).
+# Training ran in Colab with the then-current default stack; exact training versions were not logged.
+torch==2.14.1
+torchvision==0.29.1
+numpy==2.4.6
+albumentations==2.0.8
+thop==0.1.1
+# Analysis scripts (scripts/stats.py etc.)
+scipy
+pandas
+matplotlib

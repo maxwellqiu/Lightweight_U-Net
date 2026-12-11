@@ -1,4 +1,4 @@
-"""Build Table 1 (segmentation panel) of main3.tex from the per-image result files.
+"""Build Table 1 (segmentation panel) of the paper from the per-image result files.
 
 Usage:
     python make_table1.py U-Net_per_image.csv Attention_U-Net_per_image.csv \
@@ -7,14 +7,17 @@ Usage:
 Each CSV has one row per (model, seed, image, sigma2), as written by utils/evaluate.py.
 For every model: per-seed mean over clean test images (x100), then mean and
 sample std (ddof=1) over seeds. The best mean in each column is set in bold.
-Also prints the Dice gaps quoted in the text.
+Columns: Dice, IoU@0.5 (`iou50`, foreground IoU of the sigmoid probabilities
+thresholded at 0.5) and TA-IoU (`miou_mt`, IoU averaged over thresholds
+0.50:0.05:0.95). Also prints the image-averaged Dice gaps quoted in the text,
+computed from unrounded values.
 """
 import sys
 import pandas as pd
 
 ORDER = ["U-Net", "Attention U-Net", "ResNet18-UNet", "MobileNetV2-UNet"]
 PRETRAINED = {"ResNet18-UNet", "MobileNetV2-UNet"}
-METRICS = ["dice", "miou_mt", "prec"]
+METRICS = ["dice", "iou50", "miou_mt"]
 
 
 def summarise(df):

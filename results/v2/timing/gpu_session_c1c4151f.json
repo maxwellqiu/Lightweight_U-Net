@@ -1,0 +1,74 @@
+{
+ "cpu": {},
+ "gpu": {
+  "U-Net": {
+   "median_ms": 6.011,
+   "q1_ms": 5.907,
+   "q3_ms": 6.086,
+   "mean_ms": 6.011,
+   "std_ms": 0.535
+  },
+  "Attention U-Net": {
+   "median_ms": 6.642,
+   "q1_ms": 6.58,
+   "q3_ms": 6.702,
+   "mean_ms": 6.637,
+   "std_ms": 0.293
+  },
+  "ResNet18-UNet": {
+   "median_ms": 4.132,
+   "q1_ms": 3.436,
+   "q3_ms": 4.883,
+   "mean_ms": 4.359,
+   "std_ms": 1.141
+  },
+  "MobileNetV2-UNet": {
+   "median_ms": 6.379,
+   "q1_ms": 5.943,
+   "q3_ms": 8.212,
+   "mean_ms": 7.386,
+   "std_ms": 1.894
+  }
+ },
+ "cost": {
+  "U-Net": {
+   "params_M": 7.763,
+   "GMACs": 13.7458
+  },
+  "Attention U-Net": {
+   "params_M": 7.8938,
+   "GMACs": 13.9491
+  },
+  "ResNet18-UNet": {
+   "params_M": 12.6861,
+   "GMACs": 3.429
+  },
+  "MobileNetV2-UNet": {
+   "params_M": 2.3783,
+   "GMACs": 0.5003
+  }
+ },
+ "env": {
+  "session_id": "c1c4151f",
+  "utc_time": "2026-12-11T19:03:03",
+  "cpu": "Intel(R) Xeon(R) CPU @ 2.00GHz",
+  "logical_cpus": "2",
+  "gpu": "Tesla T4",
+  "torch": "2.14.1+cu130",
+  "torchvision": "0.29.1+cu130",
+  "numpy": "2.4.6",
+  "python": "3.13.18",
+  "git_commit": "d1c656d",
+  "cpu_threads_used": 4,
+  "warmup": 10,
+  "timed_runs": 200,
+  "rounds": 4,
+  "input": [
+   1,
+   3,
+   256,
+   256
+  ],
+  "precision": "float32"
+ }
+}
